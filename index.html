@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<meta name="theme-color" content="#050914"><link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png"><title>SYSTEM</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0 auto;background:#050914;color:#cfe8ff;font-family:system-ui,sans-serif;padding:12px;max-width:480px}
+.box{border:1px solid #2b8cff;background:rgba(10,25,60,.7);box-shadow:0 0 14px #1e6fff55 inset,0 0 10px #1e6fff44;border-radius:6px;padding:12px;margin-bottom:12px}
+.boss{border-color:#ff3b3b;box-shadow:0 0 14px #ff3b3b55 inset,0 0 10px #ff3b3b55}
+h1{margin:0 0 4px;font-size:15px;letter-spacing:3px;color:#5db0ff;text-align:center}
+h2{margin:0 0 8px;font-size:13px;letter-spacing:2px;color:#5db0ff}
+.boss h2{color:#ff6b6b}
+.row{display:flex;justify-content:space-between;align-items:center;gap:6px;margin:6px 0}
+.bar{height:10px;background:#0b1a3a;border:1px solid #2b8cff;border-radius:5px;overflow:hidden}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,#1e6fff,#6fe0ff);width:0;transition:width .4s}
+button,select,input{background:#0d2a66;color:#e6f3ff;border:1px solid #2b8cff;border-radius:5px;padding:9px 12px;font-size:14px;font-family:inherit}
+input{background:#071533;min-width:0}
+button:active{background:#1e6fff}button:disabled{opacity:.35}
+.big{width:100%;padding:14px;font-size:16px;letter-spacing:2px}
+.q{padding:8px 0;border-bottom:1px solid #1b3a7a}.q.ok .nm{color:#6fffa8}
+.nm{font-size:14px}.cnt{font-size:13px;color:#8fc4ff}
+.btns{display:flex;gap:6px;margin-top:6px}.btns button{flex:1;padding:7px}
+.rank{font-size:34px;color:#6fe0ff;text-shadow:0 0 12px #1e6fff;font-weight:bold}
+.small{font-size:12px;color:#7fa6d6}.warn{color:#ff6b6b}.gold{color:#ffd45e}
+#timer{font-size:28px;text-align:center;color:#6fe0ff}
+#ov{position:fixed;inset:0;background:rgba(5,9,20,.92);display:none;align-items:center;justify-content:center;text-align:center;z-index:9;flex-direction:column}
+#ov.show{display:flex;animation:f .4s}
+#ov b{font-size:36px;color:#6fe0ff;text-shadow:0 0 20px #1e6fff;letter-spacing:4px}
+@keyframes f{from{opacity:0;transform:scale(1.2)}to{opacity:1;transform:scale(1)}}
+canvas{width:100%;height:110px}
+</style></head><body>
+<div id="ov" onclick="this.classList.remove('show')"><b id="ovt"></b><p id="ovs"></p><span class="small">tap</span></div>
+
+<div class="box"><h1>[ SYSTEM ]</h1><div id="notice" class="small" style="text-align:center"></div></div>
+
+<div class="box">
+<div class="row"><div><div class="small">ИГРОК / PLAYER</div><div>Lv. <b id="lv"></b></div><div class="gold small" id="title"></div></div>
+<div class="rank" id="rank"></div>
+<div style="text-align:right"><div class="small">СЕРИЯ / STREAK</div><div>🔥 <b id="streak"></b></div></div></div>
+<div class="bar"><i id="xpbar"></i></div><div class="small" id="xptxt" style="margin-top:4px"></div></div>
+
+<div class="box" id="qbox"><h2 id="qtitle"></h2><div class="small" id="qsub" style="margin-bottom:6px"></div>
+<div id="quests"></div>
+<button class="big" id="finish" style="margin-top:10px"></button>
+<button style="width:100%;margin-top:8px" id="rest">День отдыха / Rest day (1/нед)</button></div>
+
+<div class="box" id="bbox" style="display:none"><h2>БОНУС-КВЕСТ / BONUS QUEST</h2><div id="bq"></div></div>
+<div class="box"><h2>СТАТЫ / STATS <span id="pts" class="small"></span></h2><div id="stats"></div></div>
+
+<div class="box"><h2>ТАЙМЕР / REST TIMER</h2><div id="timer">00:00</div>
+<div class="btns"><button onclick="tm(60)">60с</button><button onclick="tm(90)">90с</button><button onclick="tm(120)">120с</button></div></div>
+
+<div class="box"><h2>ПРОГРЕСС / PROGRESS (14 дн / days)</h2><canvas id="cv" width="440" height="110"></canvas>
+<div class="small">Повторения за день / Reps per day</div><div class="small" id="wk" style="margin-top:6px"></div>
+<div class="row"><input id="wt" type="number" step="0.1" placeholder="Вес / Weight, кг" style="flex:1"><button onclick="addW()">+</button></div>
+<div class="small" id="wlog"></div></div>
+
+<div class="box"><h2>НАГРАДЫ / REWARDS</h2><div id="rw"></div>
+<div class="row"><input id="rn" placeholder="Награда / Reward" style="flex:2"><input id="rl" type="number" placeholder="Lv" style="width:60px"><button onclick="addR()">+</button></div></div>
+
+<div class="box"><h2>ДОСТИЖЕНИЯ / ACHIEVEMENTS</h2><div id="ach" class="small"></div></div>
+
+<div class="box"><h2>НАСТРОЙКИ / SETTINGS</h2>
+<div class="row"><span>Сложность / Difficulty</span><select id="df" onchange="S.df=+this.value;save();draw()"><option value="0.8">Лёгкая / Easy</option><option value="1">Обычная / Normal</option><option value="1.25">Тяжёлая / Hard</option></select></div>
+<div class="row"><span>Нагрузка / Load: <b id="adjv"></b></span><span><button onclick="adj(-0.1)">Тяжело / Hard −10%</button> <button onclick="adj(0.1)">+10%</button></span></div>
+<div class="row"><span>Звук / Sound</span><button id="snd" onclick="S.snd=!S.snd;save();draw()"></button></div>
+<div class="btns"><button onclick="exp()">Экспорт / Export</button><button onclick="document.getElementById('fi').click()">Импорт / Import</button></div>
+<input type="file" id="fi" accept=".json" style="display:none" onchange="imp(this)">
+<button style="margin-top:8px" onclick="if(confirm('Сбросить всё? Reset all?')){localStorage.removeItem('sys');location.reload()}">Сброс / Reset</button></div>
+
+<div class="box"><h2>ИСТОРИЯ / HISTORY</h2><div id="log" class="small"></div></div>
+
+<script>
+const WU={k:'warm',ru:'Разминка/растяжка спины',en:'Back warm-up',b:5,s:0,u:' мин/min',st:'VIT',inc:[1,5]};
+const E={
+push:{k:'push',ru:'Отжимания',en:'Push-ups',b:20,s:2,u:'',st:'STR',inc:[1,5]},
+pull:{k:'pull',ru:'Подтягивания',en:'Pull-ups',b:4,s:1,u:'',st:'STR',inc:[1,5]},
+dips:{k:'dips',ru:'Брусья',en:'Dips',b:8,s:1,u:'',st:'STR',inc:[1,5]},
+dpress:{k:'dpress',ru:'Жим гантелей',en:'DB press',b:10,s:1,u:'',st:'STR',inc:[1,5]},
+curl:{k:'curl',ru:'Сгибания с гантелями',en:'DB curls',b:10,s:1,u:'',st:'STR',inc:[1,5]},
+row:{k:'row',ru:'Тяга гантели',en:'DB row',b:10,s:1,u:'',st:'STR',inc:[1,5]},
+squat:{k:'squat',ru:'Приседания',en:'Squats',b:20,s:3,u:'',st:'AGI',inc:[1,5]},
+lunge:{k:'lunge',ru:'Выпады с гантелями',en:'DB lunges',b:12,s:2,u:'',st:'AGI',inc:[1,5]},
+sit:{k:'sit',ru:'Пресс',en:'Sit-ups',b:20,s:3,u:'',st:'VIT',inc:[1,5]},
+plank:{k:'plank',ru:'Планка (сек)',en:'Plank (sec)',b:30,s:5,u:' с/s',st:'VIT',inc:[5,15]},
+run:{k:'run',ru:'Бег / вело',en:'Run / bike',b:1,s:0.5,u:' км/km',st:'END',inc:[0.5,1],half:1}
+};
+const PLAN={
+str:{ru:'ДЕНЬ СИЛЫ',en:'STRENGTH DAY',q:['push','pull','dips','dpress','curl']},
+leg:{ru:'НОГИ И ПРЕСС',en:'LEGS & CORE',q:['squat','lunge','sit','plank','row']},
+car:{ru:'КАРДИО',en:'CARDIO DAY',q:['run','squat','sit']}
+};
+const WEEK=['boss','str','leg','car','str','leg','car'];
+const BOSSES=[{k:'pull',ru:'Подтягивания максимум',en:'Max pull-ups',best:8},{k:'push',ru:'Отжимания максимум',en:'Max push-ups',best:30},{k:'dips',ru:'Брусья максимум',en:'Max dips',best:15}];
+const SN={STR:'СИЛА / STR',AGI:'ЛОВКОСТЬ / AGI',VIT:'ТЕЛО / VIT',END:'ВЫНОСЛИВОСТЬ / END'};
+const TITLES={STR:'Воин / Warrior',AGI:'Охотник / Hunter',VIT:'Страж / Guardian',END:'Бегун / Runner'};
+const AC=[
+{id:'a1',t:'Первый квест / First quest',f:s=>s.total>=1},
+{id:'a2',t:'10 квестов / 10 quests',f:s=>s.total>=10},
+{id:'a3',t:'Серия 7 дней / 7-day streak',f:s=>s.best>=7},
+{id:'a4',t:'Серия 14 дней / 14-day streak',f:s=>s.best>=14},
+{id:'a5',t:'Уровень 5 / Level 5',f:s=>s.lv>=5},
+{id:'a6',t:'Уровень 10 / Level 10',f:s=>s.lv>=10},
+{id:'a7',t:'Первый босс / First boss',f:s=>s.bosses>=1},
+{id:'a8',t:'3 босса / 3 bosses',f:s=>s.bosses>=3}];
+const D=()=>({lv:1,xp:0,streak:0,best:0,total:0,bosses:0,last:null,rest:null,pts:0,st:{STR:1,AGI:1,VIT:1,END:1},log:[],day:null,prog:{},hist:{},w:[],df:1,adj:1,bonusDone:null,snd:true,ach:[],bossBest:{},rewards:[{n:'Час GTA / 1h GTA',lv:2,c:0},{n:'Серия аниме / Anime episode',lv:3,c:0},{n:'Что-то для велосипеда / Bike part',lv:10,c:0}]});
+let S=Object.assign(D(),JSON.parse(localStorage.getItem('sys')||'{}'));
+const save=()=>localStorage.setItem('sys',JSON.stringify(S));
+const iso=d=>{const x=new Date(d);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0')};
+const today=()=>iso(new Date());
+const dd=(a,b)=>Math.round((new Date(b)-new Date(a))/864e5);
+const need=()=>100+S.lv*50;
+const rank=()=>S.lv<5?'E':S.lv<10?'D':S.lv<20?'C':S.lv<30?'B':S.lv<45?'A':'S';
+const kind=()=>WEEK[new Date().getDay()];
+const wk=()=>Math.floor(new Date().getTime()/6048e5);
+const boss=()=>BOSSES[wk()%3];
+function tgt(q){let v=(q.b+(S.lv-1)*q.s)*(q.k==='warm'?1:S.df*S.adj);return q.half?Math.max(0.5,Math.round(v*2)/2):Math.round(v)}
+function list(){const k=kind();if(k==='boss')return [];return [WU,...PLAN[k].q.map(x=>E[x])]}
+let note='';
+function beep(f=660,n=1){if(!S.snd)return;try{const c=new (window.AudioContext||window.webkitAudioContext)();for(let i=0;i<n;i++){const o=c.createOscillator(),g=c.createGain();o.frequency.value=f+i*220;o.connect(g);g.connect(c.destination);g.gain.value=.15;o.start(c.currentTime+i*.15);o.stop(c.currentTime+i*.15+.12)}}catch(e){}}
+function showOv(t,s){ovt.textContent=t;ovs.innerHTML=s;document.getElementById('ov').classList.add('show')}
+function init(){const t=today();
+ if(S.day!==t){
+  if(S.last&&dd(S.last,t)>1){const m=dd(S.last,t)-1;S.xp=Math.max(0,S.xp-30*m);S.streak=0;
+   note='<span class="warn">⚠ ШТРАФ / PENALTY: пропущено / missed '+m+' (−'+30*m+' XP)</span>';S.log.unshift(t+' — штраф / penalty −'+30*m+' XP')}
+  else note='[Уведомление] Доступен ежедневный квест<br>[Notification] Daily quest available';
+  S.day=t;S.prog={};save()}
+ else note=S.last===t?'Квест выполнен / Quest done ✔':'Квест в процессе / Quest in progress'}
+function add(k,n){S.prog[k]=Math.max(0,+((S.prog[k]||0)+n).toFixed(1));save();draw()}
+const done=()=>S.last===today();
+function checkAch(){S.ach=S.ach||[];AC.forEach(a=>{if(!S.ach.includes(a.id)&&a.f(S)){S.ach.push(a.id);S.log.unshift(today()+' — 🏆 '+a.t);setTimeout(()=>showOv('🏆 ACHIEVEMENT',a.t),600)}})}
+function gain(x){let up=0;S.xp+=x;while(S.xp>=need()){S.xp-=need();S.lv++;S.pts+=3;up++}
+ if(up){beep(500,3);showOv('LEVEL UP!','Lv.'+S.lv+' · Ранг/Rank '+rank()+'<br>+'+(3*up)+' очка статов / stat points')}}
+function reps(){return Object.entries(S.prog).filter(([k])=>!['run','warm','plank'].includes(k)).reduce((a,[,v])=>a+v,0)}
+function draw(){
+ notice.innerHTML=note;lv.textContent=S.lv;document.getElementById('rank').textContent=rank();streak.textContent=S.streak;
+ const top=Object.keys(S.st).sort((a,b)=>S.st[b]-S.st[a])[0];title.textContent=TITLES[top];
+ xpbar.style.width=Math.min(100,S.xp/need()*100)+'%';xptxt.textContent='XP '+S.xp+' / '+need();
+ const k=kind(),isB=k==='boss',b=boss();let h='',all=true;
+ qbox.className='box'+(isB?' boss':'');
+ if(isB){qtitle.textContent='⚔ БОСС НЕДЕЛИ / WEEKLY BOSS';
+  const rec=S.bossBest[b.k]||b.best;qsub.innerHTML=b.ru+' / '+b.en+'<br>Твой рекорд / Your record: <b>'+rec+'</b>. Побей его / Beat it!';
+  const r=S.prog.boss||0;h=`<div class="row"><span>Результат за один подход / One-set result</span><b>${r}</b></div><div class="btns"><button onclick="add('boss',-1)">−1</button><button onclick="add('boss',1)">+1</button><button onclick="add('boss',5)">+5</button></div><div class="small" style="margin-top:6px">Разомнись, отдохни, затем один максимальный подход. Если не побил, ничего страшного: нажми «Завершить» за половину XP. / Warm up, then one max set. Missed it? Finish for half XP.</div>`;
+  all=r>0}
+ else{qtitle.textContent='ЕЖЕДНЕВНЫЙ КВЕСТ: '+PLAN[k].ru+' / '+PLAN[k].en;
+  qsub.textContent='Готовься стать сильнее / Prepare to get stronger';
+  list().forEach(q=>{const t=tgt(q),p=S.prog[q.k]||0,ok=p>=t;if(!ok)all=false;
+  h+=`<div class="q ${ok?'ok':''}"><div class="row"><span class="nm">${ok?'✔':'◻'} ${q.ru} / ${q.en}</span><span class="cnt">${p} / ${t}${q.u}</span></div>
+  <div class="btns"><button onclick="add('${q.k}',-${q.inc[0]})">−${q.inc[0]}</button><button onclick="add('${q.k}',${q.inc[0]})">+${q.inc[0]}</button><button onclick="add('${q.k}',${q.inc[1]})">+${q.inc[1]}</button></div></div>`})}
+ quests.innerHTML=h;
+ finish.disabled=!all||done();
+ finish.textContent=done()?'ВЫПОЛНЕНО / DONE ✔':'ЗАВЕРШИТЬ / COMPLETE';
+ rest.disabled=done()||(S.rest&&dd(S.rest,today())<7);
+ pts.textContent=S.pts?'  (+'+S.pts+' очков / points)':'';
+ stats.innerHTML=Object.keys(SN).map(x=>`<div class="row"><span>${SN[x]}</span><span><b>${S.st[x]}</b> <button ${S.pts?'':'disabled'} onclick="up('${x}')">+</button></span></div>`).join('');
+ df.value=S.df;snd.textContent=S.snd?'ВКЛ / ON':'ВЫКЛ / OFF';
+ log.innerHTML=S.log.slice(0,12).join('<br>')||'—';
+ wlog.innerHTML=S.w.slice(-5).map(x=>x.d+': '+x.v+' кг').join(' · ');
+ rw.innerHTML=S.rewards.map((r,i)=>{const ok=S.lv>=r.lv;return `<div class="row"><span class="${ok?'':'small'}">${ok?(r.c?'✔ ':'🔓 '):'🔒 '}${r.n} <span class="small">(Lv.${r.lv})</span></span>${ok&&!r.c?`<button onclick="claim(${i})">Взять / Claim</button>`:`<button onclick="delR(${i})">✕</button>`}</div>`}).join('');
+ ach.innerHTML=AC.map(a=>(S.ach.includes(a.id)?'🏆 ':'🔒 ')+a.t).join('<br>');
+ const b2=bonus();bbox.style.display=b2?'block':'none';
+ if(b2)bq.innerHTML=`<div class="row"><span>${b2[0]} / ${b2[1]}</span><button ${S.bonusDone===today()?'disabled':''} onclick="doBonus()">${S.bonusDone===today()?'✔':'+XP'}</button></div>`;
+ const [wr,wq]=weekSum();wk.textContent='За 7 дней / Last 7 days: '+wq+' квестов / quests, '+wr+' повторов / reps';adjv.textContent=Math.round(S.adj*100)+'%';
+ chart()}
+const BON=[['Растяжка 10 минут','Stretch 10 min'],['Прогулка или вело 3 км','Walk or bike 3 km'],['Стакан воды перед тренировкой и 2 л за день','Drink 2 L of water today'],['Лечь спать до 00:00','Sleep before midnight'],['Сделать 20 отжиманий сверху','Extra 20 push-ups']];
+function bonus(){const d=new Date().getDate()+new Date().getMonth()*31;if(kind()==='boss'||d%3!==0)return null;return BON[d%BON.length]}
+function doBonus(){S.bonusDone=today();const x=30+S.lv*5;S.log.unshift(today()+' — бонус / bonus ✔ +'+x+' XP');beep(800,2);gain(x);checkAch();save();draw()}
+function adj(v){S.adj=Math.max(0.5,Math.min(2,+(S.adj+v).toFixed(1)));save();draw()}
+function weekSum(){let r=0,q=0;for(let i=0;i<7;i++){const d=new Date();d.setDate(d.getDate()-i);const v=S.hist[iso(d)];if(v){r+=v;q++}}return [r,q]}
+function up(k){if(S.pts>0){S.pts--;S.st[k]++;save();draw()}}
+function claim(i){S.rewards[i].c=1;S.log.unshift(today()+' — награда / reward: '+S.rewards[i].n);save();draw()}
+function delR(i){S.rewards.splice(i,1);save();draw()}
+function addR(){if(rn.value){S.rewards.push({n:rn.value,lv:+rl.value||S.lv+1,c:0});rn.value='';rl.value='';save();draw()}}
+function addW(){if(wt.value){S.w.push({d:today(),v:+wt.value});wt.value='';save();draw()}}
+finish.onclick=()=>{
+ const k=kind();let x=50+S.lv*10+Math.min(S.streak,10)*5,msg='';
+ if(k==='boss'){const b=boss(),r=S.prog.boss||0,rec=S.bossBest[b.k]||b.best;
+  if(r>rec){S.bossBest[b.k]=r;S.bosses++;x*=3;S.pts+=2;msg='БОСС ПОВЕРЖЕН / BOSS DEFEATED! Рекорд / record '+r;showOv('BOSS DEFEATED',b.ru+': '+r+'<br>+2 очка / points')}
+  else{x=Math.round(x/2);msg='Босс выстоял / Boss survived (половина XP / half XP)'}}
+ else {Object.keys(S.prog).forEach(q=>{const d=E[q];if(d&&S.prog[q]>=tgt(d)&&Math.random()<.25)S.st[d.st]++})}
+ S.hist[today()]=reps()+(S.prog.boss||0);
+ S.streak++;S.best=Math.max(S.best,S.streak);S.total++;S.last=today();
+ S.log.unshift(today()+' — квест / quest ✔ +'+x+' XP');
+ note=(msg||'Квест выполнен / Quest complete!')+' +'+x+' XP';beep(700,2);gain(x);checkAch();save();draw()};
+rest.onclick=()=>{S.last=today();S.rest=today();S.log.unshift(today()+' — отдых / rest');note='День отдыха / Rest day. Серия сохранена / Streak kept';save();draw()};
+let ti;function tm(s){clearInterval(ti);let r=s;const f=()=>{timer.textContent=String(Math.floor(r/60)).padStart(2,'0')+':'+String(r%60).padStart(2,'0');if(r--<=0){clearInterval(ti);beep(880,2);navigator.vibrate&&navigator.vibrate([300,100,300])}};f();ti=setInterval(f,1000)}
+function chart(){const c=cv.getContext('2d');c.clearRect(0,0,440,110);const days=[];for(let i=13;i>=0;i--){const d=new Date();d.setDate(d.getDate()-i);days.push(iso(d))}
+ const cur=reps();const vals=days.map(d=>d===today()&&!S.hist[d]?cur:(S.hist[d]||0));const mx=Math.max(10,...vals);
+ vals.forEach((v,i)=>{const h=v/mx*85;c.fillStyle=v?'#2b8cff':'#12306b';c.fillRect(i*31+3,95-Math.max(h,2),24,Math.max(h,2));c.fillStyle='#7fa6d6';c.font='9px sans-serif';c.fillText(days[i].slice(8),i*31+8,107);if(v)c.fillText(Math.round(v),i*31+6,92-h)})}
+function exp(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'}));a.download='system-backup-'+today()+'.json';a.click()}
+function imp(i){const f=i.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{S=Object.assign(D(),JSON.parse(r.result));save();location.reload()}catch(e){alert('Ошибка файла / Bad file')}};r.readAsText(f)}
+init();checkAch();draw();if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js');
+</script></body></html>
