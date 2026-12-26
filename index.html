@@ -63,6 +63,9 @@ canvas{width:100%;height:110px}
 <div class="box"><h2>НАСТРОЙКИ / SETTINGS</h2>
 <div class="row"><span>Сложность / Difficulty</span><select id="df" onchange="S.df=+this.value;save();draw()"><option value="0.8">Лёгкая / Easy</option><option value="1">Обычная / Normal</option><option value="1.25">Тяжёлая / Hard</option></select></div>
 <div class="row"><span>Нагрузка / Load: <b id="adjv"></b></span><span><button onclick="adj(-0.1)">Тяжело / Hard −10%</button> <button onclick="adj(0.1)">+10%</button></span></div>
+<div class="row"><span>Напоминание / Reminder</span><button id="remb" onclick="remToggle()"></button></div>
+<div class="row"><span>Время / Time</span><input type="time" id="remt" onchange="S.rem.t=this.value;save();syncCfg()"><button onclick="notify(true)">Тест / Test</button></div>
+<div class="small">Android не позволяет сайтам срабатывать ровно по времени. Напоминание придёт, когда приложение откроется или в фоне (примерно раз в 12+ часов). Для точного времени поставь будильник. / Exact-time alerts are not possible for web apps; also set an alarm.</div>
 <div class="row"><span>Звук / Sound</span><button id="snd" onclick="S.snd=!S.snd;save();draw()"></button></div>
 <div class="btns"><button onclick="exp()">Экспорт / Export</button><button onclick="document.getElementById('fi').click()">Импорт / Import</button></div>
 <input type="file" id="fi" accept=".json" style="display:none" onchange="imp(this)">
@@ -103,7 +106,7 @@ const AC=[
 {id:'a6',t:'Уровень 10 / Level 10',f:s=>s.lv>=10},
 {id:'a7',t:'Первый босс / First boss',f:s=>s.bosses>=1},
 {id:'a8',t:'3 босса / 3 bosses',f:s=>s.bosses>=3}];
-const D=()=>({lv:1,xp:0,streak:0,best:0,total:0,bosses:0,last:null,rest:null,pts:0,st:{STR:1,AGI:1,VIT:1,END:1},log:[],day:null,prog:{},hist:{},w:[],df:1,adj:1,bonusDone:null,snd:true,ach:[],bossBest:{},rewards:[{n:'Час GTA / 1h GTA',lv:2,c:0},{n:'Серия аниме / Anime episode',lv:3,c:0},{n:'Что-то для велосипеда / Bike part',lv:10,c:0}]});
+const D=()=>({lv:1,xp:0,streak:0,best:0,total:0,bosses:0,last:null,rest:null,pts:0,st:{STR:1,AGI:1,VIT:1,END:1},log:[],day:null,prog:{},hist:{},w:[],df:1,adj:1,rem:{on:false,t:'19:00'},remSent:null,bonusDone:null,snd:true,ach:[],bossBest:{},rewards:[{n:'Час GTA / 1h GTA',lv:2,c:0},{n:'Серия аниме / Anime episode',lv:3,c:0},{n:'Что-то для велосипеда / Bike part',lv:10,c:0}]});
 let S=Object.assign(D(),JSON.parse(localStorage.getItem('sys')||'{}'));
 const save=()=>localStorage.setItem('sys',JSON.stringify(S));
 const iso=d=>{const x=new Date(d);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0')};
@@ -161,12 +164,28 @@ function draw(){
  const b2=bonus();bbox.style.display=b2?'block':'none';
  if(b2)bq.innerHTML=`<div class="row"><span>${b2[0]} / ${b2[1]}</span><button ${S.bonusDone===today()?'disabled':''} onclick="doBonus()">${S.bonusDone===today()?'✔':'+XP'}</button></div>`;
  const [wr,wq]=weekSum();wk.textContent='За 7 дней / Last 7 days: '+wq+' квестов / quests, '+wr+' повторов / reps';adjv.textContent=Math.round(S.adj*100)+'%';
+ remb.textContent=S.rem.on?'ВКЛ / ON':'ВЫКЛ / OFF';remt.value=S.rem.t;syncCfg();
  chart()}
 const BON=[['Растяжка 10 минут','Stretch 10 min'],['Прогулка или вело 3 км','Walk or bike 3 km'],['Стакан воды перед тренировкой и 2 л за день','Drink 2 L of water today'],['Лечь спать до 00:00','Sleep before midnight'],['Сделать 20 отжиманий сверху','Extra 20 push-ups']];
 function bonus(){const d=new Date().getDate()+new Date().getMonth()*31;if(kind()==='boss'||d%3!==0)return null;return BON[d%BON.length]}
 function doBonus(){S.bonusDone=today();const x=30+S.lv*5;S.log.unshift(today()+' — бонус / bonus ✔ +'+x+' XP');beep(800,2);gain(x);checkAch();save();draw()}
 function adj(v){S.adj=Math.max(0.5,Math.min(2,+(S.adj+v).toFixed(1)));save();draw()}
 function weekSum(){let r=0,q=0;for(let i=0;i<7;i++){const d=new Date();d.setDate(d.getDate()-i);const v=S.hist[iso(d)];if(v){r+=v;q++}}return [r,q]}
+async function syncCfg(){try{const c=await caches.open('sys-cfg');await c.put(new Request(new URL('cfg-data',location.href)),new Response(JSON.stringify({on:S.rem.on,t:S.rem.t,last:S.last,sent:S.remSent})))}catch(e){}}
+async function notify(test){if(!('Notification' in window))return alert('Уведомления не поддерживаются / Not supported');
+ if(Notification.permission!=='granted')return alert('Сначала включи напоминание / Enable reminder first');
+ const t='[SYSTEM]',b=test?'Тест уведомления / Test notification':'Игрок, ежедневный квест не выполнен! / Player, daily quest is incomplete!';
+ try{const r=await navigator.serviceWorker.getRegistration();if(r)return r.showNotification(t,{body:b,icon:'icon-192.png',tag:'quest'})}catch(e){}
+ new Notification(t,{body:b})}
+async function remToggle(){
+ if(S.rem.on){S.rem.on=false;save();syncCfg();draw();return}
+ if(!('Notification' in window))return alert('Не поддерживается / Not supported');
+ const p=await Notification.requestPermission();if(p!=='granted')return alert('Разрешение не выдано / Permission denied');
+ S.rem.on=true;save();syncCfg();
+ try{const r=await navigator.serviceWorker.ready;if(r.periodicSync)await r.periodicSync.register('remind',{minInterval:12*3600*1000})}catch(e){}
+ draw()}
+function remCheck(){const r=S.rem;if(!r||!r.on||done()||S.remSent===today())return;const n=new Date(),p=r.t.split(':');
+ if(n.getHours()*60+n.getMinutes()>=+p[0]*60+ +p[1]){S.remSent=today();save();syncCfg();notify()}}
 function up(k){if(S.pts>0){S.pts--;S.st[k]++;save();draw()}}
 function claim(i){S.rewards[i].c=1;S.log.unshift(today()+' — награда / reward: '+S.rewards[i].n);save();draw()}
 function delR(i){S.rewards.splice(i,1);save();draw()}
@@ -189,5 +208,5 @@ function chart(){const c=cv.getContext('2d');c.clearRect(0,0,440,110);const days
  vals.forEach((v,i)=>{const h=v/mx*85;c.fillStyle=v?'#2b8cff':'#12306b';c.fillRect(i*31+3,95-Math.max(h,2),24,Math.max(h,2));c.fillStyle='#7fa6d6';c.font='9px sans-serif';c.fillText(days[i].slice(8),i*31+8,107);if(v)c.fillText(Math.round(v),i*31+6,92-h)})}
 function exp(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'}));a.download='system-backup-'+today()+'.json';a.click()}
 function imp(i){const f=i.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{S=Object.assign(D(),JSON.parse(r.result));save();location.reload()}catch(e){alert('Ошибка файла / Bad file')}};r.readAsText(f)}
-init();checkAch();draw();if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js');
+init();checkAch();draw();remCheck();setInterval(remCheck,30000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)remCheck()});if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js');
 </script></body></html>
