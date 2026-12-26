@@ -86,17 +86,21 @@ squat:{k:'squat',ru:'Приседания',en:'Squats',b:20,s:3,u:'',st:'AGI',in
 lunge:{k:'lunge',ru:'Выпады с гантелями',en:'DB lunges',b:12,s:2,u:'',st:'AGI',inc:[1,5]},
 sit:{k:'sit',ru:'Пресс',en:'Sit-ups',b:20,s:3,u:'',st:'VIT',inc:[1,5]},
 plank:{k:'plank',ru:'Планка (сек)',en:'Plank (sec)',b:30,s:5,u:' с/s',st:'VIT',inc:[5,15]},
+stretch:{k:'stretch',ru:'Растяжка',en:'Stretching',b:5,s:0.5,u:' мин/min',st:'AGI',inc:[1,5],h:'Бёдра, спина, плечи, ноги / hips, back, shoulders, legs'},
+reaction:{k:'reaction',ru:'Реакция',en:'Reaction',b:3,s:0.5,u:' раунд/rd',st:'SKL',inc:[1,2],h:'Раунд = 2 мин: ловля падающей линейки, мяч о стену, реакция-игры / 1 round = 2 min: ruler drop, wall ball'},
+strikes:{k:'strikes',ru:'Отработка ударов',en:'Strike drills',b:3,s:0.5,u:' раунд/rd',st:'SKL',inc:[1,2],h:'Бой с тенью, раунд = 1 мин: прямые, боковые, защита, работа ног / shadowboxing, 1 round = 1 min'},
+knife:{k:'knife',ru:'Тренировочный нож',en:'Trainer knife',b:5,s:1,u:' мин/min',st:'SKL',inc:[1,5],h:'Только резиновый или деревянный тренировочный нож без лезвия: хваты, перекладывания, шаги, защита / rubber or wooden trainer only, no blade'},
 run:{k:'run',ru:'Бег / вело',en:'Run / bike',b:1,s:0.5,u:' км/km',st:'END',inc:[0.5,1],half:1}
 };
 const PLAN={
-str:{ru:'ДЕНЬ СИЛЫ',en:'STRENGTH DAY',q:['push','pull','dips','dpress','curl']},
-leg:{ru:'НОГИ И ПРЕСС',en:'LEGS & CORE',q:['squat','lunge','sit','plank','row']},
-car:{ru:'КАРДИО',en:'CARDIO DAY',q:['run','squat','sit']}
+str:{ru:'ДЕНЬ СИЛЫ',en:'STRENGTH DAY',q:['push','pull','dips','dpress','curl','strikes','reaction']},
+leg:{ru:'НОГИ И ПРЕСС',en:'LEGS & CORE',q:['squat','lunge','sit','plank','row','stretch','knife']},
+car:{ru:'КАРДИО',en:'CARDIO DAY',q:['run','squat','sit','stretch','strikes','reaction']}
 };
 const WEEK=['boss','str','leg','car','str','leg','car'];
 const BOSSES=[{k:'pull',ru:'Подтягивания максимум',en:'Max pull-ups',best:8},{k:'push',ru:'Отжимания максимум',en:'Max push-ups',best:30},{k:'dips',ru:'Брусья максимум',en:'Max dips',best:15}];
-const SN={STR:'СИЛА / STR',AGI:'ЛОВКОСТЬ / AGI',VIT:'ТЕЛО / VIT',END:'ВЫНОСЛИВОСТЬ / END'};
-const TITLES={STR:'Воин / Warrior',AGI:'Охотник / Hunter',VIT:'Страж / Guardian',END:'Бегун / Runner'};
+const SN={SKL:'ТЕХНИКА / SKILL',STR:'СИЛА / STR',AGI:'ЛОВКОСТЬ / AGI',VIT:'ТЕЛО / VIT',END:'ВЫНОСЛИВОСТЬ / END'};
+const TITLES={SKL:'Мастер боя / Combat master',STR:'Воин / Warrior',AGI:'Охотник / Hunter',VIT:'Страж / Guardian',END:'Бегун / Runner'};
 const AC=[
 {id:'a1',t:'Первый квест / First quest',f:s=>s.total>=1},
 {id:'a2',t:'10 квестов / 10 quests',f:s=>s.total>=10},
@@ -106,8 +110,9 @@ const AC=[
 {id:'a6',t:'Уровень 10 / Level 10',f:s=>s.lv>=10},
 {id:'a7',t:'Первый босс / First boss',f:s=>s.bosses>=1},
 {id:'a8',t:'3 босса / 3 bosses',f:s=>s.bosses>=3}];
-const D=()=>({lv:1,xp:0,streak:0,best:0,total:0,bosses:0,last:null,rest:null,pts:0,st:{STR:1,AGI:1,VIT:1,END:1},log:[],day:null,prog:{},hist:{},w:[],df:1,adj:1,rem:{on:false,t:'19:00'},remSent:null,bonusDone:null,snd:true,ach:[],bossBest:{},rewards:[{n:'Час GTA / 1h GTA',lv:2,c:0},{n:'Серия аниме / Anime episode',lv:3,c:0},{n:'Что-то для велосипеда / Bike part',lv:10,c:0}]});
+const D=()=>({lv:1,xp:0,streak:0,best:0,total:0,bosses:0,last:null,rest:null,pts:0,st:{STR:1,AGI:1,VIT:1,END:1,SKL:1},log:[],day:null,prog:{},hist:{},w:[],df:1,adj:1,rem:{on:false,t:'19:00'},remSent:null,bonusDone:null,snd:true,ach:[],bossBest:{},rewards:[{n:'Час GTA / 1h GTA',lv:2,c:0},{n:'Серия аниме / Anime episode',lv:3,c:0},{n:'Что-то для велосипеда / Bike part',lv:10,c:0}]});
 let S=Object.assign(D(),JSON.parse(localStorage.getItem('sys')||'{}'));
+S.st=Object.assign({STR:1,AGI:1,VIT:1,END:1,SKL:1},S.st);
 const save=()=>localStorage.setItem('sys',JSON.stringify(S));
 const iso=d=>{const x=new Date(d);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0')};
 const today=()=>iso(new Date());
@@ -134,7 +139,7 @@ const done=()=>S.last===today();
 function checkAch(){S.ach=S.ach||[];AC.forEach(a=>{if(!S.ach.includes(a.id)&&a.f(S)){S.ach.push(a.id);S.log.unshift(today()+' — 🏆 '+a.t);setTimeout(()=>showOv('🏆 ACHIEVEMENT',a.t),600)}})}
 function gain(x){let up=0;S.xp+=x;while(S.xp>=need()){S.xp-=need();S.lv++;S.pts+=3;up++}
  if(up){beep(500,3);showOv('LEVEL UP!','Lv.'+S.lv+' · Ранг/Rank '+rank()+'<br>+'+(3*up)+' очка статов / stat points')}}
-function reps(){return Object.entries(S.prog).filter(([k])=>!['run','warm','plank'].includes(k)).reduce((a,[,v])=>a+v,0)}
+function reps(){return Object.entries(S.prog).filter(([k])=>!['run','warm','plank','stretch','reaction','strikes','knife'].includes(k)).reduce((a,[,v])=>a+v,0)}
 function draw(){
  notice.innerHTML=note;lv.textContent=S.lv;document.getElementById('rank').textContent=rank();streak.textContent=S.streak;
  const top=Object.keys(S.st).sort((a,b)=>S.st[b]-S.st[a])[0];title.textContent=TITLES[top];
@@ -148,7 +153,7 @@ function draw(){
  else{qtitle.textContent='ЕЖЕДНЕВНЫЙ КВЕСТ: '+PLAN[k].ru+' / '+PLAN[k].en;
   qsub.textContent='Готовься стать сильнее / Prepare to get stronger';
   list().forEach(q=>{const t=tgt(q),p=S.prog[q.k]||0,ok=p>=t;if(!ok)all=false;
-  h+=`<div class="q ${ok?'ok':''}"><div class="row"><span class="nm">${ok?'✔':'◻'} ${q.ru} / ${q.en}</span><span class="cnt">${p} / ${t}${q.u}</span></div>
+  h+=`<div class="q ${ok?'ok':''}"><div class="row"><span class="nm">${ok?'✔':'◻'} ${q.ru} / ${q.en}</span><span class="cnt">${p} / ${t}${q.u}</span></div>${q.h?`<div class="small">${q.h}</div>`:''}
   <div class="btns"><button onclick="add('${q.k}',-${q.inc[0]})">−${q.inc[0]}</button><button onclick="add('${q.k}',${q.inc[0]})">+${q.inc[0]}</button><button onclick="add('${q.k}',${q.inc[1]})">+${q.inc[1]}</button></div></div>`})}
  quests.innerHTML=h;
  finish.disabled=!all||done();
